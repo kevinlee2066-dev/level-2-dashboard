@@ -36,6 +36,9 @@
         --shadow-lg:    0 16px 48px rgba(0,0,0,0.55);
         --radius:       12px;
         --ease:         300ms ease;
+        /* Background accent glows — subtle radial gradients behind the grid */
+        --bg-glow-1:    rgba(99,102,241,0.07);
+        --bg-glow-2:    rgba(139,92,246,0.04);
     }
 
     [data-theme="light"] {
@@ -50,6 +53,8 @@
         --text-muted:    #aaaacc;
         --shadow:        0 4px 20px rgba(0,0,0,0.07);
         --shadow-lg:     0 8px 32px rgba(0,0,0,0.12);
+        --bg-glow-1:     rgba(99,102,241,0.04);
+        --bg-glow-2:     rgba(167,139,250,0.025);
     }
 
     /* ===================================================
@@ -60,7 +65,11 @@
     body {
         font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
                      'Segoe UI', system-ui, sans-serif;
-        background: var(--bg-primary);
+        /* Soft accent glows painted behind the card grid */
+        background:
+            radial-gradient(ellipse 80% 50% at 15% 20%, var(--bg-glow-1) 0%, transparent 100%),
+            radial-gradient(ellipse 60% 40% at 85% 80%, var(--bg-glow-2) 0%, transparent 100%),
+            var(--bg-primary);
         color: var(--text-primary);
         min-height: 100vh;
         display: flex;
@@ -146,7 +155,7 @@
         grid-template-columns: repeat(3, 1fr);
         gap: clamp(1rem, 2vw, 1.5rem);
         padding: clamp(1rem, 3vw, 2rem);
-        align-items: start;
+        /* align-items defaults to stretch: all cards in a row share the same height */
         flex: 1;
     }
 
@@ -163,6 +172,9 @@
         box-shadow: var(--shadow);
         overflow: hidden;
         transition: box-shadow var(--ease), border-color var(--ease);
+        /* Flex column so .card-body can grow to fill row height */
+        display: flex;
+        flex-direction: column;
     }
 
     .card:hover {
@@ -188,7 +200,7 @@
         white-space: nowrap;
     }
 
-    .card-body { padding: 1.25rem; }
+    .card-body { padding: 1.25rem; flex: 1; }
 
     /* Small info badge used in card headers */
     .badge {
@@ -393,8 +405,21 @@
         display: flex;
         flex-direction: column;
         gap: 0.4rem;
-        min-height: 40px;
+        /* Fixed window: exactly 5 task rows visible, then scroll */
+        max-height: calc(5 * 2.4rem + 4 * 0.4rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
         margin-bottom: 0.85rem;
+        /* Subtle inset shadow hints that the list is scrollable */
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+    }
+
+    .task-list::-webkit-scrollbar { width: 4px; }
+    .task-list::-webkit-scrollbar-track { background: transparent; }
+    .task-list::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 2px;
     }
 
     /* Slide-in animation when a task is added */
@@ -536,6 +561,337 @@
         font-size: 0.82rem;
         padding: 1.5rem 0 0.5rem;
     }
+
+    /* ===================================================
+       WIDGET 3: WEEKLY ACTIVITY CHART
+    =================================================== */
+
+    /* chart-wrap is position:relative so the tooltip can be anchored inside */
+    .chart-wrap { position: relative; }
+
+    .activity-svg {
+        width: 100%;
+        overflow: visible;
+        display: block;
+    }
+
+    /* Bars grow up from the baseline on render */
+    @keyframes bar-grow {
+        from { transform: scaleY(0); }
+        to   { transform: scaleY(1); }
+    }
+
+    .chart-bar {
+        transform-box: fill-box;      /* % transform-origin relative to the element, not viewport */
+        transform-origin: 50% 100%;   /* scale from the bottom edge */
+        animation-name: bar-grow;
+        animation-duration: 480ms;
+        animation-timing-function: cubic-bezier(0.34, 1.2, 0.64, 1);
+        animation-fill-mode: both;
+        animation-delay: var(--bar-delay, 0ms);
+    }
+
+    /* Invisible wider rect that makes hovering short bars easy */
+    .bar-hit { fill: transparent; cursor: default; }
+
+    /* SVG text labels */
+    .bar-label {
+        fill: var(--text-muted);
+        font-size: 10px;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    .bar-label.today {
+        fill: var(--accent);
+        font-weight: 700;
+    }
+
+    /* Tooltip bubble */
+    .chart-tooltip {
+        position: absolute;
+        top: 4px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 0.28rem 0.65rem;
+        font-size: 0.76rem;
+        color: var(--text-primary);
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+        z-index: 10;
+    }
+
+    /* Message shown when there is no session data yet */
+    .chart-empty-msg {
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+        margin-top: 0.4rem;
+        line-height: 1.5;
+    }
+
+    /* ===================================================
+       WIDGET 4: DAILY JOURNAL
+    =================================================== */
+
+    /* Journal card body uses flex column so the textarea can fill remaining space */
+    #journal-card .card-body {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    /* Navigation row — three buttons spread across the width */
+    .journal-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+    }
+
+    .journal-nav-date {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        font-weight: 500;
+        text-align: center;
+        flex: 1;
+        white-space: nowrap;
+    }
+
+    /* Monospace textarea — grows to fill available card height */
+    .journal-textarea {
+        flex: 1;
+        min-height: 160px;
+        width: 100%;
+        padding: 0.85rem;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-input);
+        color: var(--text-primary);
+        font-family: 'SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', monospace;
+        font-size: 0.82rem;
+        line-height: 1.7;
+        resize: none;
+        outline: none;
+        transition: border-color var(--ease), background var(--ease), box-shadow var(--ease);
+    }
+
+    .journal-textarea:focus {
+        border-color: var(--border-focus);
+        box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+
+    /* Past entries get a dimmed background when locked */
+    .journal-textarea[readonly] {
+        background: color-mix(in srgb, var(--bg-input) 55%, var(--bg-card));
+        color: var(--text-secondary);
+        cursor: default;
+        border-style: dashed;
+    }
+
+    /* Footer bar: lock label + Edit button on left, word count + Saved on right */
+    .journal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        min-height: 22px;
+    }
+
+    .journal-footer-left,
+    .journal-footer-right {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .journal-readonly-label {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        font-style: italic;
+    }
+
+    /* Saved ✓ — fades in then out */
+    .saved-indicator {
+        font-size: 0.74rem;
+        color: var(--success);
+        opacity: 0;
+        transform: translateY(2px);
+        transition: opacity 250ms ease, transform 250ms ease;
+        pointer-events: none;
+    }
+
+    .saved-indicator.visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .word-count {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    /* ===================================================
+       JOURNAL CALENDAR POPOVER
+       position:fixed so it escapes the card's overflow:hidden.
+    =================================================== */
+
+    /* The date badge in the card header becomes a trigger button */
+    .journal-cal-trigger {
+        cursor: pointer;
+        font-family: inherit;
+        /* All other visual styles come from .badge */
+    }
+
+    .journal-cal-trigger:hover {
+        background: var(--accent-dim);
+        border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+        color: var(--accent);
+    }
+
+    .journal-cal-trigger:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    /* Popover container */
+    @keyframes cal-in {
+        from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+        to   { opacity: 1; transform: translateY(0)   scale(1); }
+    }
+
+    .journal-calendar {
+        position: fixed;
+        z-index: 300;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        box-shadow: 0 16px 48px rgba(0,0,0,0.5), 0 0 0 1px var(--border);
+        padding: 0.75rem;
+        width: 252px;
+        animation: cal-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+        transition: background var(--ease), border-color var(--ease);
+    }
+
+    /* Month nav row */
+    .cal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.65rem;
+        gap: 0.25rem;
+    }
+
+    .cal-month-label {
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        flex: 1;
+        text-align: center;
+    }
+
+    .cal-nav-btn {
+        width: 28px; height: 28px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-size: 1rem;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all var(--ease);
+        flex-shrink: 0;
+        font-family: inherit;
+        outline: none;
+    }
+
+    .cal-nav-btn:hover { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+    .cal-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* 7-column grid: day-of-week headers + day cells */
+    .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 2px;
+    }
+
+    .cal-dow {
+        font-size: 0.62rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-align: center;
+        padding: 0.2rem 0 0.35rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    /* Individual day button */
+    .cal-day {
+        position: relative;
+        aspect-ratio: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font-size: 0.78rem;
+        font-family: inherit;
+        border-radius: 6px;
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: all var(--ease);
+        padding: 0;
+        line-height: 1;
+        outline: none;
+    }
+
+    .cal-day:hover { background: var(--accent-dim); color: var(--accent); }
+    .cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    /* Empty cells that pad the start of the month */
+    .cal-empty { pointer-events: none; }
+
+    /* Today highlighted */
+    .cal-today { color: var(--accent); font-weight: 700; }
+
+    /* The currently viewed journal date */
+    .cal-active {
+        background: var(--accent) !important;
+        color: #fff !important;
+        font-weight: 600;
+    }
+
+    .cal-active:hover { background: color-mix(in srgb, var(--accent) 82%, white) !important; }
+
+    /* Small dot under the number when a journal entry exists */
+    .cal-dot {
+        width: 3px; height: 3px;
+        border-radius: 50%;
+        background: currentColor;
+        opacity: 0.65;
+        flex-shrink: 0;
+    }
+
+    /* ===================================================
+       FOOTER
+    =================================================== */
+    .site-footer {
+        text-align: center;
+        padding: 0.9rem 2rem;
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        border-top: 1px solid var(--border);
+        transition: border-color var(--ease);
+        letter-spacing: 0.02em;
+    }
     </style>
 </head>
 <body>
@@ -646,7 +1002,106 @@
             </div>
         </section>
 
+        <!-- ── WIDGET 3: WEEKLY ACTIVITY CHART ────────── -->
+        <section class="card" aria-label="Weekly Activity Chart widget">
+            <div class="card-header">
+                <h2 class="card-title">Weekly Activity</h2>
+                <span class="badge">This week</span>
+            </div>
+            <div class="card-body">
+                <div class="chart-wrap" id="chart-wrap">
+                    <!-- Tooltip shown on bar hover — positioned by JS -->
+                    <div
+                        id="chart-tooltip"
+                        class="chart-tooltip"
+                        hidden
+                        aria-live="polite"
+                    ></div>
+
+                    <!-- SVG rebuilt by renderChart() on load and each session complete -->
+                    <svg
+                        id="activity-svg"
+                        class="activity-svg"
+                        viewBox="0 0 350 165"
+                        role="img"
+                        aria-label="Bar chart of focus sessions for the current week"
+                    ></svg>
+
+                    <!-- Shown only when no sessions have been logged yet -->
+                    <p id="chart-empty-msg" class="chart-empty-msg"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── WIDGET 4: DAILY JOURNAL ───────────────────── -->
+        <section class="card" id="journal-card" aria-label="Daily Journal widget">
+            <div class="card-header">
+                <h2 class="card-title">Daily Journal</h2>
+                <button
+                    class="badge journal-cal-trigger"
+                    id="journal-date-badge"
+                    aria-label="Open date picker"
+                    aria-haspopup="true"
+                    aria-expanded="false"
+                ></button>
+            </div>
+            <div class="card-body">
+
+                <!-- Date navigation — ← Yesterday | Today | Tomorrow → -->
+                <nav class="journal-nav" aria-label="Navigate journal entries">
+                    <button class="btn btn-sm" id="journal-prev-btn" aria-label="Previous day">← Yesterday</button>
+                    <button class="btn btn-sm" id="journal-today-btn" aria-label="Jump to today">Today</button>
+                    <button class="btn btn-sm" id="journal-next-btn" aria-label="Next day">Tomorrow →</button>
+                </nav>
+
+                <!-- Writing area — readonly for past locked entries -->
+                <textarea
+                    class="journal-textarea"
+                    id="journal-textarea"
+                    placeholder="What's on your mind today…"
+                    aria-label="Journal entry"
+                    spellcheck="true"
+                ></textarea>
+
+                <!-- Footer: locked status left, word count + saved indicator right -->
+                <div class="journal-footer">
+                    <div class="journal-footer-left">
+                        <span
+                            class="journal-readonly-label"
+                            id="journal-readonly-label"
+                            hidden
+                        >Past entry · Read only</span>
+                        <button
+                            class="btn btn-sm"
+                            id="journal-edit-btn"
+                            aria-label="Unlock past entry for editing"
+                            hidden
+                        >Edit</button>
+                    </div>
+                    <div class="journal-footer-right">
+                        <span class="saved-indicator" id="saved-indicator" aria-live="polite">Saved ✓</span>
+                        <span class="word-count" id="journal-word-count">0 words</span>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
     </main>
+
+    <footer class="site-footer">
+        Built with Claude Code &mdash; <time id="footer-date"></time>
+    </footer>
+
+    <!-- Calendar popover — lives on body to escape card overflow:hidden -->
+    <div
+        id="journal-calendar"
+        class="journal-calendar"
+        hidden
+        role="dialog"
+        aria-label="Date picker"
+        aria-modal="false"
+    ></div>
 
     <script>
     /* ===================================================
@@ -656,6 +1111,7 @@
         THEME:    'dash_theme',
         SESSIONS: 'dash_sessions',
         TASKS:    'dash_tasks',
+        JOURNAL:  'dash_journal',
     };
 
     // Circumference of the SVG ring (2π × radius 80)
@@ -715,22 +1171,40 @@
         presets:    document.querySelectorAll('.preset-btn'),
     };
 
-    // --- Session counter (resets automatically each new day) ---
-    function loadSessions() {
-        const today = todayISO();
-        const data  = JSON.parse(localStorage.getItem(STORAGE.SESSIONS) || '{}');
-        return data.date === today ? (data.count || 0) : 0;
+    // --- Session log: { 'YYYY-MM-DD': count, ... } keyed by date ---
+    // Handles migration from the old single-day format { date, count }.
+    function loadSessionLog() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(STORAGE.SESSIONS) || '{}');
+            // Old format guard: { date: '2026-03-22', count: 3 } → { '2026-03-22': 3 }
+            if (typeof raw.date === 'string' && typeof raw.count === 'number') {
+                const migrated = { [raw.date]: raw.count };
+                localStorage.setItem(STORAGE.SESSIONS, JSON.stringify(migrated));
+                return migrated;
+            }
+            return raw;
+        } catch { return {}; }
     }
 
-    function saveSessions(n) {
-        localStorage.setItem(STORAGE.SESSIONS, JSON.stringify({ date: todayISO(), count: n }));
+    // Increment today's entry, persist the whole log, and return the new count.
+    function incrementTodaySession() {
+        const log  = loadSessionLog();
+        const today = todayISO();
+        log[today] = (log[today] || 0) + 1;
+        localStorage.setItem(STORAGE.SESSIONS, JSON.stringify(log));
+        return log[today];
+    }
+
+    // How many sessions has the user completed today?
+    function getTodayCount() {
+        return loadSessionLog()[todayISO()] || 0;
     }
 
     function todayISO() {
         return new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
     }
 
-    let sessionCount = loadSessions();
+    let sessionCount = getTodayCount();
 
     function renderBadge() {
         els.badge.innerHTML =
@@ -767,9 +1241,10 @@
         els.startPause.textContent = 'Start';
         els.startPause.classList.add('btn-primary');
 
-        sessionCount++;
-        saveSessions(sessionCount);
+        // Persist new count, then update both the badge and the chart bar for today
+        sessionCount = incrementTodaySession();
         renderBadge();
+        renderChart();
 
         // Reveal full ring so flash is visible, then animate
         els.ring.style.strokeDashoffset = 0;
@@ -955,15 +1430,455 @@
     });
 
     /* ===================================================
+       WEEKLY ACTIVITY CHART
+       Reads the session log from localStorage and builds an
+       SVG bar chart for Mon–Sun of the current week.
+       Called on boot and after every timer session completes.
+    =================================================== */
+
+    // Returns [{iso, label, shortLabel, isToday}] for each day of the current ISO week.
+    function getCurrentWeekDates() {
+        const today  = new Date();
+        const dow    = today.getDay();                  // 0 = Sun … 6 = Sat
+        const diff   = dow === 0 ? -6 : 1 - dow;       // days back to Monday
+        const monday = new Date(today);
+        monday.setDate(today.getDate() + diff);
+        monday.setHours(0, 0, 0, 0);
+
+        const LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        const SHORTS = ['Mo',  'Tu',  'We',  'Th',  'Fr',  'Sa',  'Su'];
+        const todayStr = todayISO();
+
+        return Array.from({ length: 7 }, (_, i) => {
+            const d = new Date(monday);
+            d.setDate(monday.getDate() + i);
+            const iso = d.toISOString().slice(0, 10);
+            return { iso, label: LABELS[i], shortLabel: SHORTS[i], isToday: iso === todayStr };
+        });
+    }
+
+    // Wipes and rebuilds the SVG with fresh data from localStorage.
+    function renderChart() {
+        const svg      = document.getElementById('activity-svg');
+        const emptyMsg = document.getElementById('chart-empty-msg');
+        const log      = loadSessionLog();
+        const weekDays = getCurrentWeekDates();
+        const weekData = weekDays.map(d => ({ ...d, count: log[d.iso] || 0 }));
+        const hasData  = weekData.some(d => d.count > 0);
+        const maxCount = Math.max(...weekData.map(d => d.count), 1); // min 1 to avoid ÷0
+
+        emptyMsg.hidden      = hasData;
+        emptyMsg.textContent = 'Complete focus sessions to see your activity here';
+
+        // SVG layout constants (in viewBox user units)
+        const BAR_W      = 32;
+        const BAR_STEP   = 46;   // bar width + gap between bars
+        const START_X    = (350 - (7 * BAR_W + 6 * (BAR_STEP - BAR_W))) / 2; // ≈ 21
+        const BASELINE_Y = 128;
+        const MAX_BAR_H  = 108;
+        const MIN_BAR_H  = 4;    // minimum visible height for non-zero counts
+        const LABEL_Y    = 148;
+        const DOT_Y      = 159;
+
+        svg.innerHTML = ''; // clear previous render
+
+        weekData.forEach((day, i) => {
+            const x       = START_X + i * BAR_STEP;
+            const centerX = x + BAR_W / 2;
+
+            // Scale bar height; placeholder bars when no data has ever been logged
+            const barH = hasData
+                ? (day.count > 0 ? Math.max((day.count / maxCount) * MAX_BAR_H, MIN_BAR_H) : 0)
+                : 18; // low ghost bars as placeholder visual
+            const barY = BASELINE_Y - barH;
+
+            const color   = day.isToday ? 'var(--accent)' : 'var(--text-muted)';
+            const opacity = hasData ? (day.isToday ? '0.9' : '0.35') : '0.1';
+
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.classList.add('bar-group');
+
+            // Transparent full-height hit area so even tiny bars are easy to hover
+            const hit = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            hit.setAttribute('x',      x - 5);
+            hit.setAttribute('y',      10);
+            hit.setAttribute('width',  BAR_W + 10);
+            hit.setAttribute('height', BASELINE_Y - 10);
+            hit.classList.add('bar-hit');
+            g.appendChild(hit);
+
+            // Visible bar rect (skip if height is 0)
+            if (barH > 0) {
+                const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                rect.setAttribute('x',      x);
+                rect.setAttribute('y',      barY);
+                rect.setAttribute('width',  BAR_W);
+                rect.setAttribute('height', barH);
+                rect.setAttribute('rx',     '5');
+                rect.style.fill    = color;
+                rect.style.opacity = opacity;
+                rect.style.setProperty('--bar-delay', `${i * 55}ms`);
+                rect.classList.add('chart-bar');
+                g.appendChild(rect);
+            }
+
+            // Day label (Mo Tu We …)
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('x',           centerX);
+            text.setAttribute('y',           LABEL_Y);
+            text.setAttribute('text-anchor', 'middle');
+            text.classList.add('bar-label');
+            if (day.isToday) text.classList.add('today');
+            text.textContent = day.shortLabel;
+            g.appendChild(text);
+
+            // Small accent dot under today's label
+            if (day.isToday) {
+                const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                dot.setAttribute('cx', centerX);
+                dot.setAttribute('cy', DOT_Y);
+                dot.setAttribute('r',  '2.5');
+                dot.style.fill = 'var(--accent)';
+                g.appendChild(dot);
+            }
+
+            // Tooltip on hover — show above bar column
+            g.addEventListener('mouseenter', () => showChartTooltip(day, g));
+            g.addEventListener('mouseleave', hideChartTooltip);
+
+            svg.appendChild(g);
+        });
+    }
+
+    // Position and reveal the tooltip bubble above the hovered bar column.
+    function showChartTooltip(day, groupEl) {
+        const tooltip  = document.getElementById('chart-tooltip');
+        const wrap     = document.getElementById('chart-wrap');
+        const wrapRect = wrap.getBoundingClientRect();
+        const gRect    = groupEl.getBoundingClientRect();
+
+        tooltip.textContent     = `${day.label}: ${day.count} session${day.count !== 1 ? 's' : ''}`;
+        tooltip.style.left      = `${gRect.left - wrapRect.left + gRect.width / 2}px`;
+        tooltip.style.transform = 'translateX(-50%)';
+        tooltip.hidden          = false;
+    }
+
+    function hideChartTooltip() {
+        document.getElementById('chart-tooltip').hidden = true;
+    }
+
+    /* ===================================================
+       DAILY JOURNAL
+       Entries: { 'YYYY-MM-DD': 'text...' } in localStorage.
+       Past entries are read-only by default; an explicit
+       "Edit" click sets journalUnlocked = true for that view.
+       Auto-saves 500ms after the user stops typing.
+    =================================================== */
+
+    let journalDate     = todayISO(); // ISO string of the currently viewed day
+    let journalUnlocked = false;      // has the user unlocked a past entry?
+    let journalSaveTimer = null;      // debounce handle
+
+    function loadJournalLog() {
+        try   { return JSON.parse(localStorage.getItem(STORAGE.JOURNAL) || '{}'); }
+        catch { return {}; }
+    }
+
+    function saveJournalEntry(date, text) {
+        const log = loadJournalLog();
+        log[date] = text;
+        localStorage.setItem(STORAGE.JOURNAL, JSON.stringify(log));
+    }
+
+    // Format an ISO date string for display without UTC timezone issues.
+    function formatJournalDate(iso) {
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString('en-GB', {
+            weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+        });
+    }
+
+    // Navigate to a date offset (in days) from the current journalDate.
+    function offsetJournalDate(days) {
+        // Flush any pending save before navigating
+        const ta = document.getElementById('journal-textarea');
+        if (!ta.readOnly) saveJournalEntry(journalDate, ta.value);
+
+        const [y, m, d] = journalDate.split('-').map(Number);
+        const next = new Date(y, m - 1, d + days);
+        journalDate     = isoFromDate(next);
+        journalUnlocked = false;
+        renderJournal();
+    }
+
+    // Build a YYYY-MM-DD string from a local Date — avoids toISOString UTC offset issues.
+    function isoFromDate(date) {
+        return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    }
+
+    // Rebuild the journal UI for the current journalDate.
+    function renderJournal() {
+        const log     = loadJournalLog();
+        const today   = todayISO();
+        const isPast  = journalDate < today;
+        const locked  = isPast && !journalUnlocked;
+
+        const ta         = document.getElementById('journal-textarea');
+        const badge      = document.getElementById('journal-date-badge');
+        const todayBtn   = document.getElementById('journal-today-btn');
+        const roLabel    = document.getElementById('journal-readonly-label');
+        const editBtn    = document.getElementById('journal-edit-btn');
+
+        badge.textContent    = formatJournalDate(journalDate);
+        ta.value             = log[journalDate] || '';
+        ta.readOnly          = locked;
+        ta.placeholder       = isPast
+            ? 'No entry for this day.'
+            : 'What\'s on your mind today\u2026';
+
+        roLabel.hidden = !locked;
+        editBtn.hidden = !locked;
+
+        // Disable Today button when already viewing today
+        todayBtn.disabled     = journalDate === today;
+        todayBtn.style.opacity = journalDate === today ? '0.4' : '';
+
+        updateWordCount();
+    }
+
+    // Count words in the textarea and update the label.
+    function updateWordCount() {
+        const ta    = document.getElementById('journal-textarea');
+        const words = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0;
+        document.getElementById('journal-word-count').textContent =
+            `${words} word${words !== 1 ? 's' : ''}`;
+    }
+
+    // Show the "Saved ✓" indicator briefly.
+    function showSavedIndicator() {
+        const ind = document.getElementById('saved-indicator');
+        ind.classList.add('visible');
+        setTimeout(() => ind.classList.remove('visible'), 1800);
+    }
+
+    // Debounced input handler — saves 500ms after typing stops.
+    function onJournalInput() {
+        updateWordCount();
+        clearTimeout(journalSaveTimer);
+        journalSaveTimer = setTimeout(() => {
+            const ta = document.getElementById('journal-textarea');
+            saveJournalEntry(journalDate, ta.value);
+            showSavedIndicator();
+        }, 500);
+    }
+
+    /* ===================================================
+       JOURNAL CALENDAR
+       Renders a month grid in a fixed popover anchored below
+       the date badge. Days with entries get a small dot.
+       Month state is local to the calendar — separate from
+       journalDate so browsing months doesn't change the entry.
+    =================================================== */
+
+    let calYear  = 0; // month currently shown in the calendar
+    let calMonth = 0; // 1-based
+
+    function openCalendar() {
+        // Start the calendar on the month of the currently viewed entry
+        const [y, m] = journalDate.split('-').map(Number);
+        calYear  = y;
+        calMonth = m;
+        renderCalendar();
+        const cal = document.getElementById('journal-calendar');
+        cal.hidden = false;
+        positionCalendar();
+        document.getElementById('journal-date-badge').setAttribute('aria-expanded', 'true');
+    }
+
+    function closeCalendar() {
+        const cal = document.getElementById('journal-calendar');
+        cal.hidden = true;
+        document.getElementById('journal-date-badge').setAttribute('aria-expanded', 'false');
+    }
+
+    // Anchor the fixed popover just below the trigger badge.
+    function positionCalendar() {
+        const badge = document.getElementById('journal-date-badge');
+        const cal   = document.getElementById('journal-calendar');
+        const r     = badge.getBoundingClientRect();
+        cal.style.top   = `${r.bottom + 6}px`;
+        cal.style.left  = 'auto';
+        // Right-align with the badge's right edge
+        cal.style.right = `${window.innerWidth - r.right}px`;
+    }
+
+    // Build the month grid and inject it into the popover.
+    function renderCalendar() {
+        const cal      = document.getElementById('journal-calendar');
+        const log      = loadJournalLog();
+        const today    = todayISO();
+
+        const monthLabel = new Date(calYear, calMonth - 1, 1)
+            .toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+        // ISO prefix for every day in this month — used to look up entries
+        const pad  = n => String(n).padStart(2, '0');
+        const isoPrefix = `${calYear}-${pad(calMonth)}-`;
+
+        // Day-of-week the 1st falls on (0=Sun); convert to Mon-based offset
+        const firstDow    = new Date(calYear, calMonth - 1, 1).getDay();
+        const startOffset = firstDow === 0 ? 6 : firstDow - 1;
+        const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+
+        // Build flat array: nulls for padding, then 1…daysInMonth
+        const cells = [
+            ...Array(startOffset).fill(null),
+            ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+        ];
+
+        cal.innerHTML = `
+            <div class="cal-header">
+                <button class="cal-nav-btn" id="cal-prev" aria-label="Previous month">&#8249;</button>
+                <span class="cal-month-label">${monthLabel}</span>
+                <button class="cal-nav-btn" id="cal-next" aria-label="Next month">&#8250;</button>
+            </div>
+            <div class="cal-grid">
+                <span class="cal-dow">Mo</span><span class="cal-dow">Tu</span>
+                <span class="cal-dow">We</span><span class="cal-dow">Th</span>
+                <span class="cal-dow">Fr</span><span class="cal-dow">Sa</span>
+                <span class="cal-dow">Su</span>
+                ${cells.map(d => {
+                    if (d === null) return '<span class="cal-empty"></span>';
+                    const iso      = `${isoPrefix}${pad(d)}`;
+                    const hasEntry = !!(log[iso] && log[iso].trim());
+                    const isToday  = iso === today;
+                    const isActive = iso === journalDate;
+                    const classes  = [
+                        'cal-day',
+                        isToday  ? 'cal-today'  : '',
+                        isActive ? 'cal-active' : '',
+                    ].filter(Boolean).join(' ');
+                    const dotHtml  = hasEntry ? '<span class="cal-dot"></span>' : '';
+                    const ariaLbl  = `${d} ${monthLabel}${hasEntry ? ', has entry' : ''}`;
+                    return `<button class="${classes}" data-date="${iso}" aria-label="${ariaLbl}">${d}${dotHtml}</button>`;
+                }).join('')}
+            </div>
+        `;
+
+        // Month navigation
+        cal.querySelector('#cal-prev').addEventListener('click', e => {
+            e.stopPropagation();
+            if (--calMonth < 1) { calMonth = 12; calYear--; }
+            renderCalendar();
+        });
+        cal.querySelector('#cal-next').addEventListener('click', e => {
+            e.stopPropagation();
+            if (++calMonth > 12) { calMonth = 1; calYear++; }
+            renderCalendar();
+        });
+
+        // Day selection — flush any unsaved text, navigate, close
+        cal.querySelectorAll('.cal-day').forEach(btn => {
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
+                const ta = document.getElementById('journal-textarea');
+                if (!ta.readOnly) saveJournalEntry(journalDate, ta.value);
+                journalDate     = btn.dataset.date;
+                journalUnlocked = false;
+                renderJournal();
+                closeCalendar();
+            });
+        });
+    }
+
+    // Badge click — toggle the calendar open / closed
+    document.getElementById('journal-date-badge').addEventListener('click', e => {
+        e.stopPropagation();
+        const cal = document.getElementById('journal-calendar');
+        cal.hidden ? openCalendar() : closeCalendar();
+    });
+
+    // Close when clicking anywhere outside the calendar or badge
+    document.addEventListener('click', e => {
+        const cal   = document.getElementById('journal-calendar');
+        const badge = document.getElementById('journal-date-badge');
+        if (cal.hidden) return;
+        if (!cal.contains(e.target) && e.target !== badge) closeCalendar();
+    });
+
+    // Reposition if the window is resized while the calendar is open
+    window.addEventListener('resize', () => {
+        if (!document.getElementById('journal-calendar').hidden) positionCalendar();
+    });
+
+    // Wire up journal controls
+    document.getElementById('journal-prev-btn').addEventListener('click',  () => offsetJournalDate(-1));
+    document.getElementById('journal-next-btn').addEventListener('click',  () => offsetJournalDate(+1));
+    document.getElementById('journal-today-btn').addEventListener('click', () => {
+        const ta = document.getElementById('journal-textarea');
+        if (!ta.readOnly) saveJournalEntry(journalDate, ta.value);
+        journalDate     = todayISO();
+        journalUnlocked = false;
+        renderJournal();
+    });
+    document.getElementById('journal-edit-btn').addEventListener('click', () => {
+        journalUnlocked = true;
+        renderJournal();
+        document.getElementById('journal-textarea').focus();
+    });
+    document.getElementById('journal-textarea').addEventListener('input', onJournalInput);
+
+    /* ===================================================
+       KEYBOARD SHORTCUTS
+       T → focus task input   N → focus journal textarea
+       Ignored when already typing inside an input.
+    =================================================== */
+    document.addEventListener('keydown', e => {
+        // Escape closes the calendar
+        if (e.key === 'Escape') {
+            if (!document.getElementById('journal-calendar').hidden) {
+                closeCalendar();
+                document.getElementById('journal-date-badge').focus();
+                return;
+            }
+        }
+
+        // Let the event through if the user is already typing somewhere
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        if (e.target.isContentEditable) return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+        if (e.key === 't' || e.key === 'T') {
+            e.preventDefault();
+            document.getElementById('task-input').focus();
+        } else if (e.key === 'n' || e.key === 'N') {
+            e.preventDefault();
+            const ta = document.getElementById('journal-textarea');
+            // If the entry is locked, unlock it first
+            if (ta.readOnly) {
+                journalUnlocked = true;
+                renderJournal();
+            }
+            ta.focus();
+        }
+    });
+
+    /* ===================================================
        BOOT
     =================================================== */
     initTheme();
     renderDate();
     renderBadge();
     renderTimer();
+    renderChart();
+    renderJournal();
 
     tasks = loadTasks();
     renderTasks();
+
+    // Footer date — same format as the header but shorter
+    document.getElementById('footer-date').textContent =
+        new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     </script>
 </body>
 </html>
