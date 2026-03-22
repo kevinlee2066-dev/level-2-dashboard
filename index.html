@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <style>
+    /* ===================================================
+       COLOR SYSTEM
+       All colours reference these tokens — never hardcode.
+       Toggle dark/light by swapping data-theme on <html>.
+    =================================================== */
+    :root {
+        --bg-primary:   #0d0d14;
+        --bg-card:      #16161f;
+        --bg-elevated:  #1c1c28;
+        --bg-input:     #1c1c28;
+        --border:       rgba(255,255,255,0.07);
+        --border-focus: rgba(99,102,241,0.5);
+        --text-primary: #eeeef5;
+        --text-secondary:#7777a0;
+        --text-muted:   #44445a;
+        --accent:       #6366f1;
+        --accent-dim:   rgba(99,102,241,0.12);
+        --success:      #22c55e;
+        --success-dim:  rgba(34,197,94,0.15);
+        --warning:      #f59e0b;
+        --danger:       #ef4444;
+        --p-low:        #64748b;
+        --p-low-dim:    rgba(100,116,139,0.18);
+        --p-med:        #f59e0b;
+        --p-med-dim:    rgba(245,158,11,0.18);
+        --p-high:       #ef4444;
+        --p-high-dim:   rgba(239,68,68,0.18);
+        --shadow:       0 8px 32px rgba(0,0,0,0.45);
+        --shadow-lg:    0 16px 48px rgba(0,0,0,0.55);
+        --radius:       12px;
+        --ease:         300ms ease;
+    }
+
+    [data-theme="light"] {
+        --bg-primary:    #f0f0f8;
+        --bg-card:       #ffffff;
+        --bg-elevated:   #f4f4fc;
+        --bg-input:      #f0f0f8;
+        --border:        rgba(0,0,0,0.08);
+        --border-focus:  rgba(99,102,241,0.4);
+        --text-primary:  #1a1a2e;
+        --text-secondary:#666688;
+        --text-muted:    #aaaacc;
+        --shadow:        0 4px 20px rgba(0,0,0,0.07);
+        --shadow-lg:     0 8px 32px rgba(0,0,0,0.12);
+    }
+
+    /* ===================================================
+       RESET & BASE
+    =================================================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
+                     'Segoe UI', system-ui, sans-serif;
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        transition: background var(--ease), color var(--ease);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* ===================================================
+       HEADER — sticky, frosted glass effect
+    =================================================== */
+    header {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        padding: clamp(0.75rem, 2vw, 1.2rem) clamp(1rem, 3vw, 2rem);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        /* Semi-transparent background with blur for depth */
+        background: color-mix(in srgb, var(--bg-primary) 82%, transparent);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        transition: background var(--ease), border-color var(--ease);
+    }
+
+    .header-title {
+        font-size: clamp(1rem, 2.5vw, 1.35rem);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+    }
+
+    #current-date {
+        font-size: clamp(0.78rem, 1.5vw, 0.9rem);
+        color: var(--text-secondary);
+        font-weight: 500;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .header-right { display: flex; justify-content: flex-end; }
+
+    /* Theme toggle — pill switch */
+    #theme-toggle {
+        width: 42px;
+        height: 24px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        cursor: pointer;
+        position: relative;
+        transition: background var(--ease), border-color var(--ease);
+        outline: none;
+        flex-shrink: 0;
+    }
+
+    #theme-toggle::after {
+        content: '';
+        position: absolute;
+        top: 3px; left: 3px;
+        width: 16px; height: 16px;
+        border-radius: 50%;
+        background: var(--text-secondary);
+        transition: transform var(--ease), background var(--ease);
+    }
+
+    [data-theme="light"] #theme-toggle::after {
+        transform: translateX(18px);
+        background: var(--accent);
+    }
+
+    #theme-toggle:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    /* ===================================================
+       GRID LAYOUT — 3 col → 2 → 1 as viewport narrows
+    =================================================== */
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: clamp(1rem, 2vw, 1.5rem);
+        padding: clamp(1rem, 3vw, 2rem);
+        align-items: start;
+        flex: 1;
+    }
+
+    @media (max-width: 1024px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width:  640px) { .grid { grid-template-columns: 1fr; } }
+
+    /* ===================================================
+       CARD — the "floating" base component
+    =================================================== */
+    .card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+        transition: box-shadow var(--ease), border-color var(--ease);
+    }
+
+    .card:hover {
+        box-shadow: var(--shadow-lg);
+        border-color: color-mix(in srgb, var(--border-focus) 50%, var(--border));
+    }
+
+    .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.85rem 1.25rem;
+        border-bottom: 1px solid var(--border);
+        gap: 0.75rem;
+    }
+
+    .card-title {
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--text-secondary);
+        white-space: nowrap;
+    }
+
+    .card-body { padding: 1.25rem; }
+
+    /* Small info badge used in card headers */
+    .badge {
+        font-size: 0.76rem;
+        color: var(--text-secondary);
+        padding: 0.3rem 0.65rem;
+        background: var(--bg-elevated);
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .badge strong { color: var(--text-primary); font-weight: 600; }
+
+    /* ===================================================
+       SHARED BUTTON
+    =================================================== */
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-size: 0.84rem;
+        font-weight: 500;
+        font-family: inherit;
+        cursor: pointer;
+        transition: all var(--ease);
+        outline: none;
+        white-space: nowrap;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .btn:hover {
+        background: var(--accent-dim);
+        border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+        color: var(--accent);
+    }
+
+    .btn:active { transform: scale(0.96); }
+
+    .btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+    }
+
+    .btn-primary:hover {
+        background: color-mix(in srgb, var(--accent) 82%, white);
+        border-color: color-mix(in srgb, var(--accent) 82%, white);
+        color: #fff;
+    }
+
+    .btn-sm { padding: 0.3rem 0.65rem; font-size: 0.78rem; }
+
+    /* ===================================================
+       WIDGET 1: FOCUS TIMER
+    =================================================== */
+
+    /* --- SVG ring --- */
+    .timer-ring-wrapper {
+        position: relative;
+        width: 188px;
+        height: 188px;
+        margin: 0 auto 1.25rem;
+    }
+
+    /* Rotate so the stroke begins at 12 o'clock */
+    .timer-ring {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+        overflow: visible;
+    }
+
+    .ring-track {
+        fill: none;
+        stroke: var(--bg-elevated);
+        stroke-width: 9;
+    }
+
+    .ring-progress {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 9;
+        stroke-linecap: round;
+        /* 2π × r(80) ≈ 502.65 — full circle dash */
+        stroke-dasharray: 502.65;
+        stroke-dashoffset: 0;
+        transition: stroke-dashoffset 150ms linear, stroke var(--ease);
+    }
+
+    /* Flash animation: ring pulses green on session complete */
+    @keyframes ring-flash {
+        0%, 100% { opacity: 1; }
+        50%       { opacity: 0.15; }
+    }
+
+    .ring-progress.flashing {
+        stroke: var(--success) !important;
+        animation: ring-flash 0.45s ease 5;
+    }
+
+    /* --- Time readout centred inside ring --- */
+    .timer-display {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.15rem;
+        pointer-events: none;
+    }
+
+    .timer-time {
+        font-size: 2.5rem;
+        font-weight: 700;
+        letter-spacing: -0.045em;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        transition: color var(--ease);
+    }
+
+    .timer-label {
+        font-size: 0.67rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+    }
+
+    /* --- Preset row --- */
+    .timer-presets {
+        display: flex;
+        gap: 0.5rem;
+        justify-content: center;
+        margin-bottom: 1rem;
+    }
+
+    .preset-btn { flex: 1; }
+
+    .preset-btn.active {
+        background: var(--accent-dim);
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+
+    /* --- Controls row --- */
+    .timer-controls {
+        display: flex;
+        gap: 0.5rem;
+        justify-content: center;
+    }
+
+    #start-pause-btn { flex: 1; max-width: 150px; }
+
+    /* ===================================================
+       WIDGET 2: TASK MANAGER
+    =================================================== */
+
+    /* --- Input row --- */
+    .task-input-row {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .task-input {
+        flex: 1;
+        padding: 0.6rem 0.85rem;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-input);
+        color: var(--text-primary);
+        font-size: 0.875rem;
+        font-family: inherit;
+        outline: none;
+        transition: border-color var(--ease), box-shadow var(--ease);
+    }
+
+    .task-input::placeholder { color: var(--text-muted); }
+
+    .task-input:focus {
+        border-color: var(--border-focus);
+        box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+
+    /* --- Task list --- */
+    .task-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        min-height: 40px;
+        margin-bottom: 0.85rem;
+    }
+
+    /* Slide-in animation when a task is added */
+    @keyframes task-in {
+        from { opacity: 0; transform: translateY(-5px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .task-item {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.55rem 0.75rem;
+        background: var(--bg-elevated);
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        transition: opacity var(--ease), border-color var(--ease);
+        animation: task-in 250ms ease;
+    }
+
+    /* Completed tasks fade and move to bottom (sorting handled in JS) */
+    .task-item.done {
+        opacity: 0.4;
+    }
+
+    .task-item.done .task-text {
+        text-decoration: line-through;
+        color: var(--text-muted);
+    }
+
+    /* Custom checkbox — styled to match the theme */
+    .task-checkbox {
+        width: 17px; height: 17px;
+        border-radius: 5px;
+        border: 1.5px solid var(--border-focus);
+        background: transparent;
+        cursor: pointer;
+        appearance: none;
+        -webkit-appearance: none;
+        flex-shrink: 0;
+        position: relative;
+        outline: none;
+        transition: all var(--ease);
+    }
+
+    .task-checkbox:checked {
+        background: var(--success);
+        border-color: var(--success);
+    }
+
+    /* Checkmark via pseudo-element */
+    .task-checkbox:checked::after {
+        content: '';
+        position: absolute;
+        top: 1px; left: 5px;
+        width: 4px; height: 8px;
+        border: 2px solid #fff;
+        border-top: none;
+        border-left: none;
+        transform: rotate(45deg);
+    }
+
+    .task-checkbox:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    .task-text {
+        flex: 1;
+        font-size: 0.875rem;
+        line-height: 1.4;
+        word-break: break-word;
+        transition: color var(--ease), text-decoration var(--ease);
+    }
+
+    /* Priority tag — acts as a cycle button */
+    .priority-tag {
+        font-size: 0.67rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.18rem 0.5rem;
+        border-radius: 4px;
+        cursor: pointer;
+        flex-shrink: 0;
+        border: none;
+        background: transparent;
+        font-family: inherit;
+        outline: none;
+        transition: filter var(--ease), transform var(--ease);
+    }
+
+    .priority-tag:hover  { filter: brightness(1.25); }
+    .priority-tag:active { transform: scale(0.93); }
+
+    .priority-tag:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    .priority-tag[data-priority="low"]  { background: var(--p-low-dim);  color: var(--p-low); }
+    .priority-tag[data-priority="med"]  { background: var(--p-med-dim);  color: var(--p-med); }
+    .priority-tag[data-priority="high"] { background: var(--p-high-dim); color: var(--p-high); }
+
+    /* Delete button — subtle ×, turns red on hover */
+    .task-delete {
+        width: 22px; height: 22px;
+        border-radius: 5px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        line-height: 1;
+        flex-shrink: 0;
+        padding: 0;
+        font-family: inherit;
+        outline: none;
+        transition: all var(--ease);
+    }
+
+    .task-delete:hover {
+        background: var(--p-high-dim);
+        color: var(--p-high);
+    }
+
+    .task-delete:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    /* Empty state placeholder */
+    .empty-state {
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 0.82rem;
+        padding: 1.5rem 0 0.5rem;
+    }
+    </style>
+</head>
+<body>
+
+    <!-- ====================================================
+         HEADER
+    ==================================================== -->
+    <header role="banner">
+        <h1 class="header-title">Dashboard</h1>
+        <time id="current-date" aria-live="polite"></time>
+        <div class="header-right">
+            <button
+                id="theme-toggle"
+                aria-label="Toggle light and dark mode"
+                title="Toggle theme"
+            ></button>
+        </div>
+    </header>
+
+    <!-- ====================================================
+         WIDGET GRID
+    ==================================================== -->
+    <main class="grid" role="main">
+
+        <!-- ── WIDGET 1: FOCUS TIMER ───────────────────── -->
+        <section class="card" aria-label="Focus Timer widget">
+            <div class="card-header">
+                <h2 class="card-title">Focus Timer</h2>
+                <span id="session-badge" class="badge" aria-live="polite" aria-atomic="true">
+                    <strong>0</strong> sessions today
+                </span>
+            </div>
+            <div class="card-body">
+
+                <!-- Circular SVG progress ring -->
+                <div
+                    class="timer-ring-wrapper"
+                    role="img"
+                    aria-label="Circular timer progress indicator"
+                >
+                    <svg class="timer-ring" viewBox="0 0 200 200" aria-hidden="true">
+                        <!-- Dimmed background track -->
+                        <circle class="ring-track"    cx="100" cy="100" r="80"/>
+                        <!-- Animated foreground ring -->
+                        <circle class="ring-progress" cx="100" cy="100" r="80"
+                                id="ring-progress"/>
+                    </svg>
+
+                    <!-- MM:SS readout floated over the SVG -->
+                    <div class="timer-display">
+                        <div
+                            class="timer-time"
+                            id="timer-display"
+                            role="timer"
+                            aria-live="off"
+                            aria-label="Time remaining"
+                        >25:00</div>
+                        <div class="timer-label">focus</div>
+                    </div>
+                </div>
+
+                <!-- Duration presets -->
+                <div class="timer-presets" role="group" aria-label="Timer duration presets">
+                    <button class="btn btn-sm preset-btn"        data-minutes="15" aria-label="15 minute timer">15 min</button>
+                    <button class="btn btn-sm preset-btn active" data-minutes="25" aria-label="25 minute timer">25 min</button>
+                    <button class="btn btn-sm preset-btn"        data-minutes="45" aria-label="45 minute timer">45 min</button>
+                </div>
+
+                <!-- Start / Pause and Reset -->
+                <div class="timer-controls">
+                    <button class="btn btn-primary" id="start-pause-btn">Start</button>
+                    <button class="btn"             id="reset-btn"       aria-label="Reset timer">Reset</button>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ── WIDGET 2: TASK MANAGER ──────────────────── -->
+        <section class="card" aria-label="Task Manager widget">
+            <div class="card-header">
+                <h2 class="card-title">Task Manager</h2>
+                <span class="badge" id="task-counter" aria-live="polite" aria-atomic="true">
+                    <strong class="count-done">0</strong> of <strong class="count-total">0</strong> complete
+                </span>
+            </div>
+            <div class="card-body">
+
+                <!-- New-task input -->
+                <div class="task-input-row">
+                    <input
+                        type="text"
+                        class="task-input"
+                        id="task-input"
+                        placeholder="Add a task…"
+                        aria-label="New task text"
+                        maxlength="120"
+                        autocomplete="off"
+                    />
+                    <button class="btn btn-primary" id="add-task-btn" aria-label="Add task">Add</button>
+                </div>
+
+                <!-- Rendered task items -->
+                <ul class="task-list" id="task-list" role="list" aria-label="Task list"></ul>
+
+                <!-- Shown only when the list is empty -->
+                <p class="empty-state" id="empty-state">No tasks yet — add one above</p>
+
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+    /* ===================================================
+       CONSTANTS
+    =================================================== */
+    const STORAGE = {
+        THEME:    'dash_theme',
+        SESSIONS: 'dash_sessions',
+        TASKS:    'dash_tasks',
+    };
+
+    // Circumference of the SVG ring (2π × radius 80)
+    const RING_C = 2 * Math.PI * 80; // ≈ 502.65
+
+    /* ===================================================
+       THEME
+       Priority order: saved pref → system pref → dark default.
+    =================================================== */
+    function initTheme() {
+        const saved = localStorage.getItem(STORAGE.THEME);
+        if (saved) {
+            document.documentElement.setAttribute('data-theme', saved);
+        } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+            document.documentElement.setAttribute('data-theme', 'light');
+        }
+        // HTML already has data-theme="dark", so no else needed
+    }
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem(STORAGE.THEME, next);
+    });
+
+    /* ===================================================
+       DATE DISPLAY
+       Formats as "Sunday, 22 March 2026" using en-GB locale.
+    =================================================== */
+    function renderDate() {
+        document.getElementById('current-date').textContent =
+            new Date().toLocaleDateString('en-GB', {
+                weekday: 'long', day: 'numeric',
+                month: 'long',   year: 'numeric',
+            });
+    }
+
+    /* ===================================================
+       FOCUS TIMER
+       Tracks elapsed time using Date.now() deltas for
+       accuracy — avoids drift from setInterval alone.
+    =================================================== */
+    const timer = {
+        totalMs:    25 * 60 * 1000,  // selected preset in ms
+        remainMs:   25 * 60 * 1000,  // ms left on the clock
+        running:    false,
+        intervalId: null,
+        lastTick:   null,            // Date.now() at previous tick
+    };
+
+    const els = {
+        display:    document.getElementById('timer-display'),
+        ring:       document.getElementById('ring-progress'),
+        startPause: document.getElementById('start-pause-btn'),
+        reset:      document.getElementById('reset-btn'),
+        badge:      document.getElementById('session-badge'),
+        presets:    document.querySelectorAll('.preset-btn'),
+    };
+
+    // --- Session counter (resets automatically each new day) ---
+    function loadSessions() {
+        const today = todayISO();
+        const data  = JSON.parse(localStorage.getItem(STORAGE.SESSIONS) || '{}');
+        return data.date === today ? (data.count || 0) : 0;
+    }
+
+    function saveSessions(n) {
+        localStorage.setItem(STORAGE.SESSIONS, JSON.stringify({ date: todayISO(), count: n }));
+    }
+
+    function todayISO() {
+        return new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+    }
+
+    let sessionCount = loadSessions();
+
+    function renderBadge() {
+        els.badge.innerHTML =
+            `<strong>${sessionCount}</strong> session${sessionCount !== 1 ? 's' : ''} today`;
+    }
+
+    // --- Convert milliseconds to MM:SS string ---
+    function msToDisplay(ms) {
+        const s = Math.ceil(ms / 1000);        // round up so 1ms shows "00:01" not "00:00"
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    // --- Sync the ring offset and time readout to current state ---
+    function renderTimer() {
+        els.display.textContent = msToDisplay(timer.remainMs);
+        // dashoffset 0 = full ring; RING_C = empty ring
+        els.ring.style.strokeDashoffset = (1 - timer.remainMs / timer.totalMs) * RING_C;
+    }
+
+    // --- Called ~every 100ms while running ---
+    function tick() {
+        const now     = Date.now();
+        const elapsed = now - timer.lastTick;
+        timer.lastTick   = now;
+        timer.remainMs   = Math.max(0, timer.remainMs - elapsed);
+        renderTimer();
+        if (timer.remainMs === 0) onComplete();
+    }
+
+    // --- Timer finished: flash green, increment sessions ---
+    function onComplete() {
+        clearInterval(timer.intervalId);
+        timer.running = false;
+        els.startPause.textContent = 'Start';
+        els.startPause.classList.add('btn-primary');
+
+        sessionCount++;
+        saveSessions(sessionCount);
+        renderBadge();
+
+        // Reveal full ring so flash is visible, then animate
+        els.ring.style.strokeDashoffset = 0;
+        els.ring.classList.add('flashing');
+
+        els.ring.addEventListener('animationend', () => {
+            els.ring.classList.remove('flashing');
+            // Restore empty-ring state after the flash
+            els.ring.style.strokeDashoffset = RING_C;
+        }, { once: true });
+    }
+
+    // --- Start / Pause button ---
+    els.startPause.addEventListener('click', () => {
+        if (timer.remainMs === 0) return; // nothing left to run
+
+        if (timer.running) {
+            clearInterval(timer.intervalId);
+            timer.running = false;
+            els.startPause.textContent = 'Resume';
+        } else {
+            timer.running   = true;
+            timer.lastTick  = Date.now();
+            timer.intervalId = setInterval(tick, 100);
+            els.startPause.textContent = 'Pause';
+        }
+    });
+
+    // --- Reset button ---
+    els.reset.addEventListener('click', () => {
+        clearInterval(timer.intervalId);
+        timer.running  = false;
+        timer.remainMs = timer.totalMs;
+        els.startPause.textContent = 'Start';
+        els.ring.classList.remove('flashing');
+        els.ring.style.stroke = '';
+        renderTimer();
+    });
+
+    // --- Preset buttons (disabled while running) ---
+    els.presets.forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (timer.running) return;
+            els.presets.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            const mins      = parseInt(btn.dataset.minutes, 10);
+            timer.totalMs   = mins * 60 * 1000;
+            timer.remainMs  = timer.totalMs;
+            els.startPause.textContent = 'Start';
+            els.ring.classList.remove('flashing');
+            els.ring.style.stroke = '';
+            renderTimer();
+        });
+    });
+
+    /* ===================================================
+       TASK MANAGER
+       Tasks: [{ id, text, priority, done }]
+       Checked tasks are sorted to the bottom on each render.
+    =================================================== */
+    let tasks = [];
+
+    const PRIORITY_CYCLE = ['low', 'med', 'high'];
+
+    // --- Load / save ---
+    function loadTasks() {
+        try   { return JSON.parse(localStorage.getItem(STORAGE.TASKS) || '[]'); }
+        catch { return []; }
+    }
+
+    function saveTasks() {
+        localStorage.setItem(STORAGE.TASKS, JSON.stringify(tasks));
+    }
+
+    // --- Prevent XSS when inserting task text into innerHTML ---
+    function escHtml(str) {
+        return str
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // --- Rebuild the list DOM from the tasks array ---
+    function renderTasks() {
+        const list    = document.getElementById('task-list');
+        const empty   = document.getElementById('empty-state');
+        const counter = document.getElementById('task-counter');
+
+        // Sort: incomplete tasks first (High → Med → Low), done tasks at the bottom
+        const PRIORITY_ORDER = { high: 0, med: 1, low: 2 };
+        const byPriority = (a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+
+        const sorted = [
+            ...tasks.filter(t => !t.done).sort(byPriority),
+            ...tasks.filter(t =>  t.done).sort(byPriority),
+        ];
+
+        const doneCount = tasks.filter(t => t.done).length;
+        counter.innerHTML =
+            `<strong class="count-done">${doneCount}</strong> of ` +
+            `<strong class="count-total">${tasks.length}</strong> complete`;
+
+        empty.hidden = tasks.length > 0;
+
+        list.innerHTML = '';
+        sorted.forEach(task => {
+            const li = document.createElement('li');
+            li.className = 'task-item' + (task.done ? ' done' : '');
+            li.dataset.id = task.id;
+
+            const priorityLabel = task.priority.charAt(0).toUpperCase() + task.priority.slice(1);
+            li.innerHTML = `
+                <input
+                    type="checkbox"
+                    class="task-checkbox"
+                    ${task.done ? 'checked' : ''}
+                    aria-label="Mark '${escHtml(task.text)}' complete"
+                />
+                <span class="task-text">${escHtml(task.text)}</span>
+                <button
+                    class="priority-tag"
+                    data-priority="${task.priority}"
+                    aria-label="Priority ${priorityLabel} — click to cycle"
+                    title="Click to change priority"
+                >${priorityLabel}</button>
+                <button class="task-delete" aria-label="Delete task" title="Delete">×</button>
+            `;
+
+            // Toggle done state
+            li.querySelector('.task-checkbox').addEventListener('change', e => {
+                const t = tasks.find(t => t.id === task.id);
+                if (t) { t.done = e.target.checked; saveTasks(); renderTasks(); }
+            });
+
+            // Cycle priority: Low → Med → High → Low
+            li.querySelector('.priority-tag').addEventListener('click', () => {
+                const t = tasks.find(t => t.id === task.id);
+                if (!t) return;
+                t.priority = PRIORITY_CYCLE[(PRIORITY_CYCLE.indexOf(t.priority) + 1) % 3];
+                saveTasks();
+                renderTasks();
+            });
+
+            // Delete
+            li.querySelector('.task-delete').addEventListener('click', () => {
+                tasks = tasks.filter(t => t.id !== task.id);
+                saveTasks();
+                renderTasks();
+            });
+
+            list.appendChild(li);
+        });
+    }
+
+    // --- Add a new task with default Med priority ---
+    function addTask(text) {
+        const trimmed = text.trim();
+        if (!trimmed) return;
+        tasks.push({
+            id:       crypto.randomUUID(),
+            text:     trimmed,
+            priority: 'med',   // default
+            done:     false,
+        });
+        saveTasks();
+        renderTasks();
+    }
+
+    const taskInput  = document.getElementById('task-input');
+    const addTaskBtn = document.getElementById('add-task-btn');
+
+    // Submit on Enter key
+    taskInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { addTask(taskInput.value); taskInput.value = ''; }
+    });
+
+    // Submit via Add button
+    addTaskBtn.addEventListener('click', () => {
+        addTask(taskInput.value);
+        taskInput.value = '';
+        taskInput.focus();
+    });
+
+    /* ===================================================
+       BOOT
+    =================================================== */
+    initTheme();
+    renderDate();
+    renderBadge();
+    renderTimer();
+
+    tasks = loadTasks();
+    renderTasks();
+    </script>
+</body>
+</html>
